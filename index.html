@@ -47,6 +47,8 @@
   .backbtn{margin-top:22px;width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px;font-weight:700;color:var(--accent2);cursor:pointer}
   footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   .hidden{display:none}
+  #readerView{touch-action:pan-y}
+  .swipehint{text-align:center;color:var(--muted);font-size:12.5px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -72,6 +74,7 @@
       <div class="pageno" id="pageNo"></div>
       <button id="nextBtn" class="main"></button>
     </div>
+    <div class="swipehint">ページの上で左右にスワイプしても、ページをめくれます ／ You can also swipe left or right on the page to turn it.</div>
     <button class="backbtn" id="backBtn"></button>
   </div>
 </main>
@@ -186,6 +189,41 @@ $('prevBtn').onclick = () => { if (curPage > 0) { curPage--; renderPage(); windo
 $('nextBtn').onclick = () => { if (curBook !== null && curPage < DATA.books[curBook].pages.length - 1) { curPage++; renderPage(); window.scrollTo(0,0); } };
 $('backBtn').onclick = () => { curBook = null; $('readerView').classList.add('hidden'); $('shelfView').classList.remove('hidden'); window.scrollTo(0,0); };
 applyLang();
+</script>
+<script>
+/* ページめくりスワイプ（左右）: 受け手は window 側。ボタン操作は従来どおり。 */
+(function(){
+  var TH = 60, drag = null;
+  var rv = document.getElementById('readerView');
+  var rImg = document.getElementById('rImg');
+  if(rImg) rImg.draggable = false;
+  document.addEventListener('pointerdown', function(e){
+    if(curBook === null || !rv || rv.classList.contains('hidden')) return;
+    if(e.target && e.target.closest && e.target.closest('button')) return;
+    if(!rv.contains(e.target)) return;
+    drag = { x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
+  }, true);
+  window.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    drag.dx = e.clientX - drag.x0;
+    drag.dy = e.clientY - drag.y0;
+    if(Math.abs(drag.dx) > Math.abs(drag.dy)){
+      rv.style.transform = 'translateX(' + Math.max(-26, Math.min(26, drag.dx / 3)) + 'px)';
+    }
+  });
+  function finish(commit){
+    if(!drag) return;
+    var dx = drag.dx, dy = drag.dy;
+    drag = null;
+    rv.style.transform = '';
+    if(!commit || curBook === null) return;
+    if(Math.abs(dx) <= Math.abs(dy)) return;
+    if(dx < -TH && curPage < DATA.books[curBook].pages.length - 1){ curPage++; renderPage(); window.scrollTo(0, 0); }
+    else if(dx > TH && curPage > 0){ curPage--; renderPage(); window.scrollTo(0, 0); }
+  }
+  window.addEventListener('pointerup', function(){ finish(true); });
+  window.addEventListener('pointercancel', function(){ finish(false); });
+})();
 </script>
 </body>
 </html>
